@@ -93,3 +93,21 @@ if(TARGET nemo_speech_cublas_shim)
     set_target_properties(test_cublas_shim_numerics PROPERTIES
         CUDA_ARCHITECTURES "${NEMO_SPEECH_CUBLAS_SHIM_ARCHITECTURES}")
 endif()
+
+if(NEMO_SPEECH_MUSA)
+    # Focused production slice: compile and execute the repository-owned
+    # MagpieTTS sampler with mcc on MUSA, without enabling unrelated CUDA/ggml
+    # surfaces.  The .cu production source is explicitly compiled as MUSA.
+    add_executable(
+        test_magpietts_musa_sampling
+        test_magpietts_musa_sampling.mu
+        ${CMAKE_SOURCE_DIR}/src/tts/magpietts/magpietts_musa_sampling.mu)
+    target_compile_definitions(test_magpietts_musa_sampling PRIVATE NEMO_SPEECH_MUSA=1)
+    target_include_directories(test_magpietts_musa_sampling PRIVATE
+        ${CMAKE_SOURCE_DIR}/src/tts/magpietts
+        ${MUSAToolkit_INCLUDE_DIRS})
+    target_link_libraries(test_magpietts_musa_sampling PRIVATE
+        MUSA::musart MUSA::musa_driver)
+    add_test(NAME magpietts_musa_sampling COMMAND test_magpietts_musa_sampling)
+    set_tests_properties(magpietts_musa_sampling PROPERTIES TIMEOUT 120)
+endif()

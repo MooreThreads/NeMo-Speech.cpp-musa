@@ -99,9 +99,35 @@ option(NEMO_SPEECH_BUILD_EXAMPLES  "Build public in-process API examples" OFF)
 option(NEMO_SPEECH_BUILD_TOOLS     "Build developer diagnostic tools" OFF)
 option(GGML_VULKAN                   "Enable ggml Vulkan backend"            OFF)
 option(GGML_METAL                    "Enable ggml Metal backend (Apple Silicon only)" OFF)
+option(NEMO_SPEECH_MUSA              "Enable the repository-owned MUSA GPU test path" OFF)
 set(NEMO_SPEECH_DEPENDENCY_PREFIX "${CMAKE_SOURCE_DIR}/.deps" CACHE PATH
     "User-writable prefix containing optional project-built dependencies")
 # GGML_CUDA is forwarded directly to ggml's CMake via -DGGML_CUDA=ON.
+
+if(NEMO_SPEECH_MUSA)
+    # MUSA 5.3 uses CMake's dedicated MUSA language and mcc compiler.  Keep
+    # this opt-in so CUDA, CPU, Metal, and Vulkan builds retain their existing
+    # entry points while the focused MagpieTTS sampler can be built natively.
+    set(NEMO_SPEECH_MUSA_ROOT "$ENV{MUSA_HOME}" CACHE PATH
+        "MUSA toolkit root (defaults to /usr/local/musa when present)")
+    if(NOT NEMO_SPEECH_MUSA_ROOT AND EXISTS "/usr/local/musa/cmake")
+        set(NEMO_SPEECH_MUSA_ROOT "/usr/local/musa" CACHE PATH
+            "MUSA toolkit root (defaults to /usr/local/musa when present)" FORCE)
+    endif()
+    if(NOT EXISTS "${NEMO_SPEECH_MUSA_ROOT}/cmake/EnableMUSALanguage.cmake")
+        message(FATAL_ERROR
+            "NEMO_SPEECH_MUSA=ON requires MUSA toolkit under "
+            "${NEMO_SPEECH_MUSA_ROOT}")
+    endif()
+    if(NOT CMAKE_MUSA_COMPILER AND EXISTS "${NEMO_SPEECH_MUSA_ROOT}/bin/mcc")
+        set(CMAKE_MUSA_COMPILER "${NEMO_SPEECH_MUSA_ROOT}/bin/mcc" CACHE FILEPATH
+            "MUSA compiler")
+    endif()
+    list(APPEND CMAKE_MODULE_PATH "${NEMO_SPEECH_MUSA_ROOT}/cmake")
+    include(EnableMUSALanguage)
+    find_package(MUSAToolkit REQUIRED)
+    enable_language(MUSA)
+endif()
 
 # Keep the legacy WITH_NMT/WITH_GRPC options as downstream-compatible aliases.
 if(NEMO_SPEECH_WITH_NMT)
